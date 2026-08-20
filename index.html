@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartRest — نظام إدارة دورات المياه</title>
+<meta name="description" content="منظومة تشغيلية موحدة لإدارة دورات المياه في المشاعر المقدسة: لوحة عمليات للمشغّل، تطبيق ميداني للفرق، وتجربة توجيه للحاج.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231A5F3A' stroke-width='2.2'%3E%3Cpath d='M12 3 4 7v6c0 5 3.5 7.5 8 8 4.5-.5 8-3 8-8V7Z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --primary:#1a5f3a;
+  --primary-dim:#144a2d;
+  --primary-tint:#e6efe9;
+  --secondary:#c8a45c;
+  --secondary-tint:#f6efe0;
+  --bg:#f8f9fa;
+  --surface:#ffffff;
+  --surface-2:#f0f2f1;
+  --border:#e1e4e6;
+  --ink:#1b201d;
+  --ink-dim:#5b635f;
+  --ink-faint:#8b928f;
+  --good:#1a5f3a;
+  --good-tint:#e6efe9;
+  --amber:#b9852f;
+  --amber-tint:#f7ecd7;
+  --red:#b3402a;
+  --red-tint:#f6e0da;
+  --blue:#2b628f;
+  --blue-tint:#e3edf5;
+  --shadow:0 12px 28px -16px rgba(20,30,25,.28);
+  --r-lg:14px; --r-md:10px; --r-sm:7px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#10130f;
+    --surface:#181d18;
+    --surface-2:#1e241d;
+    --border:#2c332b;
+    --ink:#e9ece7;
+    --ink-dim:#a7afa4;
+    --ink-faint:#6c766a;
+    --primary-tint:#1b2b21;
+    --secondary-tint:#2b2517;
+    --good-tint:#1a2b21;
+    --amber-tint:#2c2515;
+    --red-tint:#2e211c;
+    --blue-tint:#1b2530;
+    --shadow:0 12px 28px -16px rgba(0,0,0,.55);
+  }
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0; overflow-x:hidden; max-width:100%;}
+body{ background:var(--bg); color:var(--ink); font-family:"Tajawal","Segoe UI",sans-serif; direction:rtl; min-height:100vh; }
+button,input,textarea{ font-family:inherit; }
+.mono{ font-family:"Inter","Tajawal",sans-serif; font-variant-numeric: tabular-nums; unicode-bidi:isolate; direction:ltr; }
+:focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+svg{ display:block; }
+.icon{ width:18px;height:18px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+.icon-sm{ width:14px;height:14px; }
+.icon-lg{ width:24px;height:24px; }
+h1,h2,h3,h4{ margin:0; }
+p{ margin:0; }
+button{ cursor:pointer; }
+
+/* ===================== demo harness ===================== */
+.demo-bar{
+  position:sticky; top:0; z-index:100; background:var(--primary-dim); color:#fff;
+  display:flex; align-items:center; gap:14px; padding:9px 18px; flex-wrap:wrap;
+}
+.demo-bar .lbl{ font-size:.74rem; opacity:.8; }
+.role-tabs{ display:flex; gap:4px; background:rgba(255,255,255,.12); padding:3px; border-radius:9px; }
+.role-tabs button{
+  all:unset; cursor:pointer; padding:6px 13px; border-radius:7px; font-size:.78rem; font-weight:700; color:rgba(255,255,255,.75);
+}
+.role-tabs button.active{ background:#fff; color:var(--primary-dim); }
+.demo-reset{
+  all:unset; cursor:pointer; margin-inline-start:auto; font-size:.74rem; color:rgba(255,255,255,.8);
+  display:flex; align-items:center; gap:5px; padding:5px 10px; border-radius:7px; border:1px solid rgba(255,255,255,.3);
+}
+.demo-reset:hover{ background:rgba(255,255,255,.1); }
+.flow-hint{
+  font-size:.72rem; color:rgba(255,255,255,.85); background:rgba(255,255,255,.1); padding:4px 10px; border-radius:99px;
+  display:flex; align-items:center; gap:6px;
+}
+@media (max-width:820px){ .flow-hint{ display:none; } }
+
+.app-view{ display:none; }
+.app-view.active{ display:block; animation:fadein .2s ease; }
+@keyframes fadein{ from{opacity:0} to{opacity:1} }
+@media (prefers-reduced-motion: reduce){ .app-view.active{ animation:none } }
+
+/* status chip system (shared) */
+.chip{ display:inline-flex; align-items:center; gap:6px; font-size:.74rem; font-weight:700; padding:4px 10px; border-radius:99px; }
+.chip .icon{ width:14px;height:14px; }
+.chip.st-available{ background:var(--good-tint); color:var(--good); }
+.chip.st-moderate{ background:var(--amber-tint); color:var(--amber); }
+.chip.st-congested{ background:var(--red-tint); color:var(--red); }
+.chip.st-maintenance{ background:var(--amber-tint); color:var(--amber); }
+.chip.st-outofservice{ background:var(--red-tint); color:var(--red); }
+.pri-high{ color:var(--red); } .pri-med{ color:var(--amber); } .pri-low{ color:var(--blue); }
+
+/* congestion gauge (3 bars) */
+.gauge{ display:flex; align-items:flex-end; gap:2px; height:13px; }
+.gauge i{ width:4px; border-radius:2px; background:var(--border); display:block; }
+.gauge i:nth-child(1){ height:5px; } .gauge i:nth-child(2){ height:9px; } .gauge i:nth-child(3){ height:13px; }
+.gauge.lvl-1 i:nth-child(1){ background:var(--good); }
+.gauge.lvl-2 i:nth-child(1),.gauge.lvl-2 i:nth-child(2){ background:var(--amber); }
+.gauge.lvl-3 i{ background:var(--red); }
+
+/* buttons */
+.btn{ all:unset; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:700; font-size:.85rem; padding:10px 16px; border-radius:var(--r-md); transition:opacity .12s, background .12s; }
+.btn:active{ opacity:.85; }
+.btn-primary{ background:var(--primary); color:#fff; }
+.btn-primary:hover{ background:var(--primary-dim); }
+.btn-outline{ background:var(--surface); color:var(--ink); border:1px solid var(--border); }
+.btn-outline:hover{ border-color:var(--primary); }
+.btn-ghost{ background:transparent; color:var(--ink-dim); }
+.btn-ghost:hover{ background:var(--surface-2); }
+.btn-block{ width:100%; }
+.btn-sm{ padding:7px 12px; font-size:.78rem; }
+.btn-danger{ background:var(--red); color:#fff; }
+
+/* ===================== OPERATOR DASHBOARD ===================== */
+#app-operator{ background:var(--bg); min-height:100vh; }
+.op-header{
+  display:flex; align-items:center; gap:18px; padding:14px 24px; background:var(--surface); border-bottom:1px solid var(--border);
+  position:sticky; top:41px; z-index:40; flex-wrap:wrap;
+}
+.op-brand{ display:flex; align-items:center; gap:10px; }
+.op-brand .mark{ width:34px;height:34px;border-radius:9px; background:var(--primary); display:flex; align-items:center; justify-content:center; }
+.op-brand .mark .icon{ stroke:#fff; }
+.op-brand .t1{ font-weight:900; font-size:1.02rem; }
+.op-brand .t2{ font-size:.68rem; color:var(--ink-faint); }
+.op-status{ display:flex; align-items:center; gap:7px; font-size:.78rem; color:var(--ink-dim); }
+.op-status .dot{ width:8px;height:8px;border-radius:50%; background:var(--good); }
+.op-status.offline .dot{ background:var(--red); animation:none; }
+.op-status:not(.offline) .dot{ animation:blip 2s infinite; }
+@keyframes blip{ 0%,100%{opacity:1} 50%{opacity:.4} }
+.op-updated{ font-size:.76rem; color:var(--ink-faint); }
+.op-right{ margin-inline-start:auto; display:flex; align-items:center; gap:12px; }
+.op-user{ display:flex; align-items:center; gap:8px; font-size:.82rem; }
+.op-user .av{ width:30px;height:30px;border-radius:50%; background:var(--secondary-tint); color:var(--secondary); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.78rem; }
+.emg-btn{
+  all:unset; cursor:pointer; display:flex; align-items:center; gap:7px; font-weight:800; font-size:.8rem;
+  padding:8px 14px; border-radius:99px; border:1.5px solid var(--red); color:var(--red); background:var(--red-tint);
+  transition:.15s;
+}
+.emg-btn:hover{ background:var(--red); color:#fff; }
+.emg-btn.on{ background:var(--red); color:#fff; }
+.offline-banner{
+  display:none; background:var(--red-tint); color:var(--red); text-align:center; font-size:.78rem; font-weight:700; padding:7px;
+}
+.offline-banner.show{ display:block; }
+.emg-banner{
+  display:none; background:linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 70%, black)); color:#fff;
+  padding:12px 24px; align-items:center; gap:12px; font-size:.85rem;
+}
+.emg-banner.show{ display:flex; }
+.emg-banner b{ font-weight:900; }
+.emg-banner .btn-outline{ background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.4); color:#fff; }
+
+.op-body{ padding:20px 24px 60px; max-width:1520px; margin:0 auto; }
+
+.kpi-strip{ display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:18px; }
+@media (max-width:1200px){ .kpi-strip{ grid-template-columns:repeat(3,1fr); } }
+@media (max-width:680px){ .kpi-strip{ grid-template-columns:repeat(2,1fr); } }
+.kpi{ all:unset; box-sizing:border-box; display:block; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:14px 16px; text-align:right; cursor:pointer; transition:border-color .12s, transform .1s, box-shadow .12s; }
+.kpi:hover{ border-color:var(--primary); box-shadow:var(--shadow); }
+.kpi:active{ transform:scale(.98); }
+.kpi.kpi-static{ cursor:default; }
+.kpi.kpi-static:hover{ border-color:var(--border); box-shadow:none; }
+.kpi .l{ font-size:.72rem; color:var(--ink-faint); margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+.kpi .v{ font-family:"Inter"; font-weight:700; font-size:1.55rem; }
+.kpi.k-good .v{ color:var(--good); } .kpi.k-amber .v{ color:var(--amber); } .kpi.k-red .v{ color:var(--red); } .kpi.k-blue .v{ color:var(--blue); }
+
+.op-grid{ display:grid; grid-template-columns:1fr 360px; gap:18px; align-items:start; }
+@media (max-width:1180px){ .op-grid{ grid-template-columns:1fr; } }
+
+.panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); overflow:hidden; }
+.panel-head{ display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); }
+.panel-head h3{ font-size:.95rem; font-weight:800; display:flex; align-items:center; gap:8px; }
+.panel-head .cnt{ font-size:.72rem; color:var(--ink-faint); background:var(--surface-2); padding:2px 9px; border-radius:99px; }
+
+/* map */
+.op-map-wrap{ position:relative; height:460px;
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--primary) 4%, var(--surface-2)) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--primary) 4%, var(--surface-2)) 0 1px, transparent 1px 40px),
+    var(--surface-2);
+}
+.map-pin{
+  all:unset; position:absolute; transform:translate(-50%,-50%); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+}
+.map-pin .badge{
+  width:30px;height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  background:var(--surface); border:1.5px solid var(--border); box-shadow:var(--shadow);
+}
+.map-pin .badge .icon{ width:15px; height:15px; }
+.map-pin .cap{ font-size:.66rem; font-weight:700; background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:1px 6px; white-space:nowrap; color:var(--ink-dim); }
+.map-pin.st-available .badge{ background:var(--good-tint); border-color:var(--good); color:var(--good); }
+.map-pin.st-moderate .badge{ background:var(--amber-tint); border-color:var(--amber); color:var(--amber); }
+.map-pin.st-congested .badge{ background:var(--red-tint); border-color:var(--red); color:var(--red); }
+.map-pin.st-maintenance .badge{ background:var(--amber-tint); border-color:var(--amber); color:var(--amber); }
+.map-pin.st-outofservice .badge{ background:var(--red-tint); border-color:var(--red); color:var(--red); }
+.map-pin.selected .badge{ border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-tint); }
+.map-pin.pulse .badge{ animation:mpulse 1.6s infinite; }
+@keyframes mpulse{ 0%,100%{ box-shadow:0 0 0 0 color-mix(in srgb, var(--red) 45%, transparent);} 50%{ box-shadow:0 0 0 7px color-mix(in srgb, var(--red) 0%, transparent);} }
+@media (prefers-reduced-motion: reduce){ .map-pin.pulse .badge{ animation:none; } }
+.map-legend{ display:grid; grid-template-columns:repeat(5,auto); gap:16px; padding:13px 18px; border-top:1px solid var(--border); font-size:.74rem; color:var(--ink-dim); justify-content:start; }
+@media (max-width:900px){ .map-legend{ grid-template-columns:repeat(2,auto); } }
+.map-legend span{ display:flex; align-items:center; gap:6px; }
+.map-legend .icon{ width:15px;height:15px; }
+.map-legend .st-available .icon{ color:var(--good); } .map-legend .st-moderate .icon{ color:var(--amber); }
+.map-legend .st-congested .icon,.map-legend .st-outofservice .icon{ color:var(--red); } .map-legend .st-maintenance .icon{ color:var(--amber); }
+
+/* side panel (facility drawer) */
+.drawer-overlay{ position:fixed; inset:0; background:rgba(15,20,15,.35); z-index:120; display:none; }
+.drawer-overlay.open{ display:block; }
+.drawer{
+  position:fixed; top:0; bottom:0; left:0; width:400px; max-width:92vw; background:var(--surface);
+  box-shadow:12px 0 30px rgba(0,0,0,.18); z-index:121; transform:translateX(-100%); transition:transform .25s ease;
+  display:flex; flex-direction:column;
+}
+.drawer.open{ transform:translateX(0); }
+.drawer-head{ padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.drawer-head h3{ font-size:1.05rem; font-weight:900; margin-bottom:4px; }
+.drawer-head .sector{ font-size:.78rem; color:var(--ink-faint); }
+.drawer-close{ all:unset; cursor:pointer; width:30px;height:30px; border-radius:50%; background:var(--surface-2); display:flex; align-items:center; justify-content:center; color:var(--ink-dim); flex:0 0 auto; }
+.drawer-body{ padding:16px 18px; overflow-y:auto; flex:1; }
+.drawer-metrics{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:16px; }
+.dmetric{ background:var(--surface-2); border-radius:var(--r-md); padding:11px 13px; }
+.dmetric .l{ font-size:.7rem; color:var(--ink-faint); margin-bottom:4px; display:flex; align-items:center; gap:5px; }
+.dmetric .v{ font-weight:700; font-size:.92rem; }
+.drawer-sub{ font-size:.76rem; font-weight:800; color:var(--ink-dim); margin:16px 0 8px; text-transform:uppercase; letter-spacing:.03em; }
+.event-log{ display:flex; flex-direction:column; gap:9px; }
+.event-item{ display:flex; gap:9px; font-size:.78rem; }
+.event-item .t{ color:var(--ink-faint); flex:0 0 auto; font-family:"Inter"; font-size:.72rem; min-width:38px; }
+.event-item .x{ color:var(--ink-dim); }
+.drawer-actions{ padding:14px 18px; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.drawer-actions .btn{ font-size:.78rem; }
+.task-mini{ background:var(--surface-2); border-radius:var(--r-md); padding:10px 12px; font-size:.78rem; margin-bottom:8px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+
+/* alerts */
+.alerts-list{ display:flex; flex-direction:column; gap:1px; max-height:420px; overflow-y:auto; }
+.alert-item{ padding:13px 18px; border-bottom:1px solid var(--border); cursor:pointer; transition:background .12s; }
+.alert-item:hover{ background:var(--surface-2); }
+.alert-item:last-child{ border-bottom:none; }
+.alert-top{ display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.alert-sev{ width:7px;height:7px;border-radius:50%; flex:0 0 auto; }
+.alert-sev.high{ background:var(--red); } .alert-sev.med{ background:var(--amber); }
+.alert-title{ font-weight:700; font-size:.83rem; flex:1; min-width:0; }
+.alert-time{ font-size:.68rem; color:var(--ink-faint); font-family:"Inter"; flex:0 0 auto; }
+.alert-reason{ font-size:.76rem; color:var(--ink-dim); margin-bottom:6px; }
+.alert-meta{ display:flex; align-items:center; gap:8px; font-size:.72rem; }
+.alert-empty{ padding:30px 18px; text-align:center; color:var(--ink-faint); font-size:.82rem; }
+
+/* tasks board */
+.tasks-board{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:16px 18px; }
+@media (max-width:900px){ .tasks-board{ grid-template-columns:1fr 1fr; } }
+.task-col-head{ font-size:.75rem; font-weight:800; color:var(--ink-dim); margin-bottom:9px; display:flex; align-items:center; justify-content:space-between; }
+.task-col{ background:var(--surface-2); border-radius:var(--r-md); padding:10px; min-height:80px; }
+.task-card{ all:unset; box-sizing:border-box; display:block; width:100%; text-align:right; cursor:pointer; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-sm); padding:10px 11px; margin-bottom:8px; font-size:.76rem; transition:border-color .12s, box-shadow .12s; }
+.task-card:hover{ border-color:var(--primary); box-shadow:var(--shadow); }
+.task-card:last-child{ margin-bottom:0; }
+.task-card .fac{ font-weight:800; margin-bottom:3px; }
+.task-card .type{ color:var(--ink-dim); margin-bottom:6px; }
+.task-card .meta{ display:flex; justify-content:space-between; align-items:center; font-size:.68rem; color:var(--ink-faint); }
+.task-card.overdue{ border-color:var(--red); background:var(--red-tint); }
+.task-card.overdue .meta{ color:var(--red); font-weight:700; }
+.task-empty{ font-size:.72rem; color:var(--ink-faint); text-align:center; padding:14px 0; }
+
+/* ===================== FIELD APP ===================== */
+.field-shell{ width:100%; max-width:460px; background:var(--bg); min-height:calc(100vh - 41px); display:flex; flex-direction:column; }
+.field-header{ background:var(--primary); color:#fff; padding:18px 20px 20px; }
+.field-header .row1{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.field-header .brand{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:.92rem; }
+.field-header .tech{ font-size:.76rem; opacity:.85; display:flex; align-items:center; gap:6px; }
+.field-header .tech .dot{ width:6px;height:6px;border-radius:50%; background:#fff; }
+.field-body{ padding:18px 18px 30px; flex:1; }
+
+.field-empty{ text-align:center; padding:60px 20px; color:var(--ink-faint); }
+.field-empty .icon-lg{ margin:0 auto 12px; width:40px;height:40px; opacity:.5; }
+
+.task-hero{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:18px; margin-bottom:16px; }
+.task-hero .pri-badge{ display:inline-flex; align-items:center; gap:6px; font-size:.72rem; font-weight:800; padding:4px 10px; border-radius:99px; margin-bottom:12px; }
+.task-hero .pri-badge.high{ background:var(--red-tint); color:var(--red); }
+.task-hero .pri-badge.med{ background:var(--amber-tint); color:var(--amber); }
+.task-hero h2{ font-size:1.15rem; font-weight:900; margin-bottom:5px; }
+.task-hero .loc{ font-size:.83rem; color:var(--ink-dim); display:flex; align-items:center; gap:6px; margin-bottom:14px; }
+.task-hero .row{ display:flex; justify-content:space-between; padding:10px 0; border-top:1px solid var(--border); font-size:.82rem; }
+.task-hero .row .l{ color:var(--ink-faint); }
+.task-hero .row .v{ font-weight:700; }
+
+.field-list-title{ font-size:.78rem; font-weight:800; color:var(--ink-dim); margin:18px 0 10px; }
+.field-queue-item{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md); padding:11px 13px; margin-bottom:8px; font-size:.8rem; display:flex; justify-content:space-between; align-items:center; }
+
+/* task detail screen */
+.field-detail-map{ height:170px; border-radius:var(--r-lg); position:relative; overflow:hidden; margin-bottom:14px;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--primary) 5%, var(--surface-2)) 0 1px, transparent 1px 30px),
+              repeating-linear-gradient(90deg, color-mix(in srgb, var(--primary) 5%, var(--surface-2)) 0 1px, transparent 1px 30px), var(--surface-2);
+  border:1px solid var(--border);
+}
+.field-detail-map .route{ position:absolute; inset:0; }
+.field-detail-map .you{ position:absolute; left:20%; top:75%; width:11px;height:11px;border-radius:50%; background:var(--blue); border:2px solid var(--bg); }
+.field-detail-map .dest{ position:absolute; right:22%; top:22%; width:16px;height:16px;border-radius:50%; background:var(--red); border:2px solid var(--bg); box-shadow:0 0 0 4px var(--red-tint); }
+.checklist{ display:flex; flex-direction:column; gap:9px; margin:14px 0 18px; }
+.checklist label{ display:flex; align-items:flex-start; gap:10px; font-size:.82rem; color:var(--ink-dim); background:var(--surface); border:1px solid var(--border); padding:11px 12px; border-radius:var(--r-md); }
+.checklist input{ margin-top:2px; accent-color:var(--primary); }
+.timer-badge{ display:flex; align-items:center; gap:7px; background:var(--primary-tint); color:var(--primary); font-weight:700; font-size:.8rem; padding:9px 13px; border-radius:var(--r-md); margin-bottom:16px; }
+
+.field-note-area{ width:100%; border:1px solid var(--border); border-radius:var(--r-md); padding:11px 13px; font-size:.83rem; font-family:inherit; resize:vertical; min-height:70px; background:var(--surface); color:var(--ink); margin-bottom:10px; }
+.photo-attach{ display:flex; align-items:center; gap:8px; border:1.5px dashed var(--border); border-radius:var(--r-md); padding:12px; font-size:.78rem; color:var(--ink-faint); margin-bottom:16px; cursor:pointer; }
+.photo-attach.attached{ border-color:var(--good); color:var(--good); border-style:solid; background:var(--good-tint); }
+
+.success-screen{ text-align:center; padding:60px 20px; }
+.success-screen .ring{ width:64px;height:64px;border-radius:50%; background:var(--good-tint); color:var(--good); display:flex; align-items:center; justify-content:center; margin:0 auto 16px; }
+.success-screen h2{ font-size:1.1rem; margin-bottom:6px; }
+.success-screen p{ color:var(--ink-faint); font-size:.85rem; margin-bottom:22px; }
+
+/* ===================== HAJJ EXPERIENCE ===================== */
+#app-hajj{ background:var(--surface-2); min-height:calc(100vh - 41px); justify-content:center; }
+#app-hajj.active{ display:flex; }
+.hajj-shell{ width:100%; max-width:460px; background:var(--bg); min-height:calc(100vh - 41px); display:flex; flex-direction:column; }
+.hajj-header{ padding:18px 20px 16px; }
+.hajj-header .brand{ display:flex; align-items:center; gap:9px; margin-bottom:4px; }
+.hajj-header .brand .mark{ width:30px;height:30px;border-radius:9px; background:var(--primary); display:flex; align-items:center; justify-content:center; }
+.hajj-header .brand .mark .icon{ stroke:#fff; width:16px;height:16px; }
+.hajj-header .brand .name{ font-weight:900; font-size:1.02rem; }
+.hajj-header .sub{ font-size:.78rem; color:var(--ink-faint); }
+.hajj-body{ padding:4px 20px 90px; flex:1; }
+.hajj-loading{ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 20px; color:var(--ink-faint); gap:12px; font-size:.85rem; }
+.spinner{ width:26px;height:26px; border:3px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .spinner{ animation-duration:2s; } }
+
+.rank-card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:15px; margin-bottom:11px; cursor:pointer; transition:border-color .12s; }
+.rank-card:hover{ border-color:var(--primary); }
+.rank-card.best{ border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-tint); }
+.rank-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; }
+.rank-num{ width:26px;height:26px; border-radius:50%; background:var(--surface-2); color:var(--ink-dim); font-family:"Inter"; font-weight:700; font-size:.78rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+.rank-card.best .rank-num{ background:var(--primary); color:#fff; }
+.rank-name{ font-weight:800; font-size:.92rem; }
+.rank-dist{ font-size:.76rem; color:var(--ink-faint); display:flex; align-items:center; gap:5px; margin-top:2px; }
+.rank-bottom{ display:flex; justify-content:space-between; align-items:center; }
+.reco-tag{ font-size:.72rem; font-weight:800; display:flex; align-items:center; gap:5px; }
+.reco-tag.yes{ color:var(--good); } .reco-tag.no{ color:var(--red); }
+
+.warn-card{ background:var(--amber-tint); border:1px solid color-mix(in srgb, var(--amber) 40%, var(--border)); border-radius:var(--r-lg); padding:14px 15px; margin:12px 0 4px; }
+.warn-card .msg{ font-size:.83rem; color:var(--ink); margin-bottom:12px; line-height:1.6; }
+.warn-card .msg b{ color:var(--amber); }
+.warn-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+
+.selected-detail{ background:var(--surface); border:1px solid var(--border); border-radius:var(--r-lg); padding:16px; margin-top:14px; }
+.selected-detail h3{ font-size:1rem; margin-bottom:10px; }
+.selected-detail .row{ display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:.82rem; }
+.selected-detail .row:first-of-type{ border-top:none; }
+.selected-detail .row .l{ color:var(--ink-faint); }
+
+.hajj-tabbar{ position:fixed; bottom:0; inset-inline:0; display:flex; justify-content:center; background:transparent; pointer-events:none; z-index:30; }
+.hajj-tabbar-inner{ pointer-events:auto; width:100%; max-width:460px; background:var(--surface); border-top:1px solid var(--border); display:flex; padding:8px 6px calc(8px + env(safe-area-inset-bottom,0)); }
+.htab{ all:unset; cursor:pointer; flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 0; font-size:.65rem; font-weight:700; color:var(--ink-faint); }
+.htab.active{ color:var(--primary); }
+
+.hajj-map-wrap{ height:300px; border-radius:var(--r-lg); position:relative; overflow:hidden; margin-bottom:14px; border:1px solid var(--border);
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--primary) 4%, var(--surface-2)) 0 1px, transparent 1px 36px),
+              repeating-linear-gradient(90deg, color-mix(in srgb, var(--primary) 4%, var(--surface-2)) 0 1px, transparent 1px 36px), var(--surface-2);
+}
+.hajj-map-wrap .you{ position:absolute; width:13px;height:13px;border-radius:50%; background:var(--blue); border:3px solid var(--bg); box-shadow:0 0 0 5px color-mix(in srgb, var(--blue) 20%, transparent); z-index:5; }
+.hajj-map-wrap .you::after{ content:"موقعك"; position:absolute; top:-22px; left:50%; transform:translateX(-50%); font-size:.63rem; background:var(--ink); color:var(--bg); padding:2px 7px; border-radius:6px; white-space:nowrap; font-weight:700; }
+.hajj-map-wrap .fpin{ all:unset; position:absolute; width:26px;height:26px; border-radius:50%; background:var(--surface); border:2px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:.66rem; font-weight:800; cursor:pointer; transform:translate(-50%,-50%); }
+.hajj-map-wrap .fpin.st-available{ border-color:var(--good); color:var(--good); }
+.hajj-map-wrap .fpin.st-moderate{ border-color:var(--amber); color:var(--amber); }
+.hajj-map-wrap .fpin.st-congested,.hajj-map-wrap .fpin.st-outofservice,.hajj-map-wrap .fpin.st-maintenance{ border-color:var(--red); color:var(--red); }
+.hajj-map-wrap .fpin.active{ box-shadow:0 0 0 4px var(--primary-tint); border-color:var(--primary); color:var(--primary); }
+
+.feedback-trigger{ display:flex; align-items:center; justify-content:space-between; background:var(--surface); border:1px dashed var(--border); border-radius:var(--r-lg); padding:14px 16px; margin-top:18px; font-size:.82rem; color:var(--ink-dim); }
+.feedback-modal-overlay{ position:fixed; inset:0; background:rgba(15,20,15,.4); z-index:150; display:none; align-items:flex-end; justify-content:center; }
+.feedback-modal-overlay.open{ display:flex; }
+.feedback-modal{ background:var(--bg); width:100%; max-width:460px; border-radius:var(--r-lg) var(--r-lg) 0 0; padding:22px 20px 26px; }
+.feedback-modal h3{ font-size:1.05rem; margin-bottom:16px; text-align:center; }
+.faces{ display:flex; justify-content:center; gap:16px; margin-bottom:18px; }
+.face-btn{ all:unset; cursor:pointer; width:56px;height:56px; border-radius:50%; border:2px solid var(--border); display:flex; align-items:center; justify-content:center; color:var(--ink-faint); transition:.15s; }
+.face-btn:hover{ border-color:var(--primary); }
+.face-btn.selected{ border-color:var(--primary); background:var(--primary-tint); color:var(--primary); }
+.feedback-thanks{ text-align:center; padding:30px 0; }
+.feedback-thanks .ring{ width:54px;height:54px;border-radius:50%; background:var(--good-tint); color:var(--good); display:flex; align-items:center; justify-content:center; margin:0 auto 12px; }
+
+@media (min-width:860px){
+  .field-shell,.hajj-shell{ max-width:900px; padding:0 40px; margin:24px auto; border-radius:var(--r-lg); border:1px solid var(--border); box-shadow:var(--shadow); min-height:auto; }
+  .field-header,.hajj-header{ margin-inline:-40px; padding-inline:40px; }
+  .hajj-tabbar-inner{ max-width:820px; border-radius:var(--r-lg); border:1px solid var(--border); margin-bottom:14px; box-shadow:var(--shadow); }
+}
+</style>
+</head>
+<body>
+
+<!-- icon library -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 5 3.5 7.5 8 8 4.5-.5 8-3 8-8V7Z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 19H3L12 3.5Z"/><path d="M12 10v4"/><circle cx="12" cy="16.6" r=".15" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.3 2.3 4.7-5.2"/></symbol>
+<symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.4 4.6L4 16.2V20h3.8l5-5.1a4 4 0 0 0 4.6-5.5l-2.8 2.8-2-2Z"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6"/><path d="M16 8.3a3 3 0 1 1 3.3 3M19.5 14.3c1.8.5 3 2.4 3 5.7"/></symbol>
+<symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3s6.5 7 6.5 11.5a6.5 6.5 0 1 1-13 0C5.5 10 12 3 12 3Z"/></symbol>
+<symbol id="i-spray" viewBox="0 0 24 24"><path d="M9 3v3M12 3v2M6 5v2M8 8h6l2 12H6L8 8Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3"/><circle cx="16" cy="9" r="2.4"/><path d="M2.8 20c0-3.2 2.5-5.8 5.7-5.8S14.2 16.8 14.2 20M15 14.3c2.5.3 4.2 2.5 4.2 5.7"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m3 11 18-7-7 18-2.5-7.5L3 11Z"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h13M17 8l-3.5-3.5M17 8l-3.5 3.5M20 16H7M7 16l3.5-3.5M7 16l3.5 3.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-siren" viewBox="0 0 24 24"><path d="M5 21v-6a7 7 0 0 1 14 0v6H5Z"/><path d="M12 3v2M4.2 6.2l1.4 1.4M19.8 6.2l-1.4 1.4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.02-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.98-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 17c0-6 4-6 4-9s3-3.5 6-3.5"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 14 6 10Z"/><path d="M9.5 18.5a2.5 2.5 0 0 0 5 0"/></symbol>
+<symbol id="i-task" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3.5h6M9 10l2 2 4-4"/></symbol>
+<symbol id="i-nav" viewBox="0 0 24 24"><path d="m3 11 18-7-7 18-2.5-7.5L3 11Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4V8Z"/><circle cx="12" cy="13.5" r="3.2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+<symbol id="i-face-sad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+<symbol id="i-face-mid" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15h7"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+<symbol id="i-face-happy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/></symbol>
+<symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 18v-2M9 18v-5M14 18V9M19 18V5"/></symbol>
+</defs>
+</svg>
+
+<!-- demo harness: switches between the 3 real interfaces to show the shared system -->
+<div class="demo-bar">
+  <span class="lbl">SmartRest</span>
+  <div class="role-tabs" id="roleTabs">
+    <button data-role="operator" class="active"> العمليات التشغيلية</button>
+    <button data-role="hajj">تجربة الحاج</button>
+  </div>
+  <span class="flow-hint" id="flowHint"><svg class="icon icon-sm"><use href="#i-info"/></svg>جرّب: افتح تنبيه WC-B1 → أرسل فريقًا → بدّل إلى «تجربة الحاج» لترى التوصية بالبديل</span>
+  <button class="demo-reset" id="demoReset"><svg class="icon icon-sm"><use href="#i-close"/></svg>إعادة ضبط العرض</button>
+</div>
+
+<!-- ================= OPERATOR DASHBOARD ================= -->
+<div class="app-view active" id="app-operator">
+  <header class="op-header">
+    <div class="op-brand">
+      <div class="mark"><svg class="icon"><use href="#i-shield"/></svg></div>
+      <div><div class="t1">SmartRest</div><div class="t2">غرفة عمليات منى</div></div>
+    </div>
+    <div class="op-status" id="opStatus"><span class="dot"></span><span id="opStatusText">متصل</span></div>
+    <div class="op-updated"><svg class="icon icon-sm" style="display:inline;vertical-align:-2px;margin-left:3px"><use href="#i-clock"/></svg><span id="opUpdated">تحديث قبل لحظات</span></div>
+  </header>
+
+  <div class="op-body">
+    <div class="kpi-strip">
+      <button class="kpi k-good" onclick="focusByStatus('available')"><div class="l"><svg class="icon icon-sm"><use href="#i-check-circle"/></svg>مرافق متاحة</div><div class="v mono" id="kpiAvailable">—</div></button>
+      <button class="kpi k-amber" onclick="focusByStatus('congested')"><div class="l"><svg class="icon icon-sm"><use href="#i-alert"/></svg>مرافق مزدحمة</div><div class="v mono" id="kpiCongested">—</div></button>
+      <button class="kpi k-red" onclick="focusByStatus('intervene')"><div class="l"><svg class="icon icon-sm"><use href="#i-wrench"/></svg>تحتاج تدخلًا</div><div class="v mono" id="kpiIntervene">—</div></button>
+      <button class="kpi k-blue" onclick="focusTasks()"><div class="l"><svg class="icon icon-sm"><use href="#i-task"/></svg>مهام مفتوحة</div><div class="v mono" id="kpiOpenTasks">—</div></button>
+      <div class="kpi kpi-static"><div class="l"><svg class="icon icon-sm"><use href="#i-clock"/></svg>متوسط الاستجابة</div><div class="v mono" id="kpiResponse">—</div></div>
+    </div>
+
+    <div class="op-grid">
+      <div>
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-head"><h3><svg class="icon"><use href="#i-grid"/></svg>خريطة مشعر منى — الحالة الحية</h3><span class="cnt" id="mapCount">— مرفق</span></div>
+          <div class="op-map-wrap" id="opMap"></div>
+          <div class="map-legend">
+            <span class="st-available"><svg class="icon"><use href="#i-check-circle"/></svg>متاح</span>
+            <span class="st-moderate"><svg class="icon"><use href="#i-signal"/></svg>ازدحام متوسط</span>
+            <span class="st-congested"><svg class="icon"><use href="#i-alert"/></svg>مزدحم</span>
+            <span class="st-maintenance"><svg class="icon"><use href="#i-wrench"/></svg>يحتاج صيانة</span>
+            <span class="st-outofservice"><svg class="icon"><use href="#i-x-circle"/></svg>خارج الخدمة</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3><svg class="icon"><use href="#i-task"/></svg>المهام التشغيلية</h3><span class="cnt" id="taskCount">—</span></div>
+          <div class="tasks-board" id="tasksBoard"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3><svg class="icon"><use href="#i-bell"/></svg>التنبيهات الحية</h3><span class="cnt" id="alertCount">—</span></div>
+        <div class="alerts-list" id="alertsList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- facility drawer (shared overlay for operator view) -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="if(event.target===this) closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div>
+      <h3 id="drwName">—</h3>
+      <div class="sector" id="drwSector">—</div>
+    </div>
+    <button class="drawer-close" onclick="closeDrawer()"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div id="drwChip" style="margin-bottom:16px;"></div>
+    <div class="drawer-metrics">
+      <div class="dmetric"><div class="l"><svg class="icon icon-sm"><use href="#i-users"/></svg>الإشغال</div><div class="v mono" id="drwOcc">—</div></div>
+      <div class="dmetric"><div class="l"><svg class="icon icon-sm"><use href="#i-droplet"/></svg>حالة المياه</div><div class="v" id="drwWater">—</div></div>
+      <div class="dmetric"><div class="l"><svg class="icon icon-sm"><use href="#i-spray"/></svg>مواد النظافة</div><div class="v" id="drwSupplies">—</div></div>
+      <div class="dmetric"><div class="l"><svg class="icon icon-sm"><use href="#i-clock"/></svg>آخر تنظيف</div><div class="v" id="drwClean">—</div></div>
+    </div>
+    <div class="drawer-sub">المهام المرتبطة</div>
+    <div id="drwTasks"></div>
+    <div class="drawer-sub">الفريق المسؤول</div>
+    <div style="font-size:.85rem; display:flex; align-items:center; gap:7px;"><svg class="icon icon-sm"><use href="#i-team"/></svg><span id="drwTeam">—</span></div>
+    <div class="drawer-sub">سجل الأحداث</div>
+    <div class="event-log" id="drwEvents"></div>
+  </div>
+  <div class="drawer-actions">
+    <button class="btn btn-primary" id="drwSend"><svg class="icon icon-sm"><use href="#i-send"/></svg>إرسال فريق</button>
+    <button class="btn btn-outline" id="drwRedirect"><svg class="icon icon-sm"><use href="#i-swap"/></svg>تحويل الحجاج لبديل</button>
+  </div>
+</aside>
+
+<!-- ================= HAJJ EXPERIENCE ================= -->
+<div class="app-view" id="app-hajj">
+  <div class="hajj-shell">
+    <div class="hajj-header">
+      <div class="brand"><div class="mark"><svg class="icon"><use href="#i-pin"/></svg></div><div class="name">دليلك</div></div>
+      <div class="sub">من منظومة SmartRest — أقرب دورة مياه مناسبة لك الآن</div>
+    </div>
+    <div class="hajj-body" id="hajjBody"></div>
+    <div style="height:70px"></div>
+  </div>
+  <nav class="hajj-tabbar">
+    <div class="hajj-tabbar-inner" id="hajjTabbar">
+      <button class="htab active" data-h="list"><svg class="icon"><use href="#i-grid"/></svg>الأقرب لك</button>
+      <button class="htab" data-h="map"><svg class="icon"><use href="#i-route"/></svg>الخريطة</button>
+    </div>
+  </nav>
+</div>
+
+<!-- feedback modal (hajj) -->
+<div class="feedback-modal-overlay" id="feedbackOverlay" onclick="if(event.target===this) closeFeedback()">
+  <div class="feedback-modal">
+    <div id="feedbackContent">
+      <h3>كيف كانت تجربتك؟</h3>
+      <div class="faces" id="faces">
+        <button class="face-btn" data-v="sad"><svg class="icon icon-lg"><use href="#i-face-sad"/></svg></button>
+        <button class="face-btn" data-v="mid"><svg class="icon icon-lg"><use href="#i-face-mid"/></svg></button>
+        <button class="face-btn" data-v="happy"><svg class="icon icon-lg"><use href="#i-face-happy"/></svg></button>
+      </div>
+      <textarea class="field-note-area" id="feedbackNote" placeholder="ملاحظة اختيارية…"></textarea>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
+        <button class="btn btn-outline" onclick="closeFeedback()">تخطي</button>
+        <button class="btn btn-primary" id="submitFeedback">إرسال</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   SHARED STATE — one data model feeding all three interfaces
+   ============================================================ */
+const STATUS_LABEL = { available:'متاحة', moderate:'ازدحام متوسط', congested:'مزدحمة', maintenance:'تحتاج صيانة', outofservice:'خارج الخدمة' };
+const STATUS_ICON  = { available:'i-check-circle', moderate:'i-signal', congested:'i-alert', maintenance:'i-wrench', outofservice:'i-x-circle' };
+const STATUS_TIER  = { available:0, moderate:1, congested:2, maintenance:1, outofservice:2 };
+
+function seedState(){
+  return {
+    emergency:false,
+    offline:false,
+    lastUpdate:new Date(),
+    pilgrim:{x:50,y:82},
+    facilities:[
+      { id:'WC-A1', name:'مرفق مدخل الجسر الشمالي', sector:'القطاع 1', status:'available', occ:16, cap:40, water:'طبيعي', supplies:'جيدة', lastClean:'قبل 22 دقيقة', team:'فريق ألفا', x:20, y:26,
+        events:[{t:'٠٩:١٠',x:'تم تنظيف المرفق بشكل دوري'}] },
+      { id:'WC-A2', name:'مرفق الممر الأوسط', sector:'القطاع 1', status:'moderate', occ:27, cap:40, water:'طبيعي', supplies:'جيدة', lastClean:'قبل 40 دقيقة', team:'فريق ألفا', x:42, y:18,
+        events:[{t:'٠٩:٤٥',x:'ارتفاع تدريجي في معدل الإشغال'}] },
+      { id:'WC-B1', name:'مرفق بوابة الخيام الرئيسية', sector:'القطاع 2', status:'congested', occ:39, cap:40, water:'طبيعي', supplies:'منخفضة', lastClean:'قبل ساعة و10 دقائق', team:'فريق بيتا', x:68, y:32,
+        events:[{t:'١٠:٠٥',x:'تجاوز الإشغال 90% من السعة التشغيلية'}] },
+      { id:'WC-B2', name:'مرفق محطة الحافلات', sector:'القطاع 2', status:'maintenance', occ:9, cap:35, water:'ضعيف التدفق', supplies:'منخفضة', lastClean:'قبل ساعتين', team:'فريق بيتا', x:78, y:60,
+        events:[{t:'٠٩:٥٠',x:'حساس تدفق المياه سجّل انخفاضًا غير معتاد'}] },
+      { id:'WC-C1', name:'مرفق مسار الجمرات', sector:'القطاع 3', status:'available', occ:12, cap:36, water:'طبيعي', supplies:'جيدة', lastClean:'قبل 15 دقيقة', team:'فريق جاما', x:32, y:70,
+        events:[{t:'١٠:٠٠',x:'إشغال منخفض ونظافة ممتازة'}] },
+      { id:'WC-C2', name:'مرفق الساحة الشرقية', sector:'القطاع 3', status:'outofservice', occ:0, cap:38, water:'منقطع', supplies:'—', lastClean:'قبل 3 ساعات', team:'فريق جاما', x:58, y:80,
+        events:[{t:'١٠:١٢',x:'انقطاع في تغذية المياه — المرفق خارج الخدمة'}] },
+    ],
+    tasks:[
+      { id:'T-1001', facilityId:'WC-C2', type:'عطل انقطاع مياه', priority:'high', team:'فريق جاما', status:'assigned', created:new Date(Date.now()-26*60000) },
+    ],
+    taskSeq:1002,
+  };
+}
+let S = seedState();
+let ui = { activeRole:'operator', selectedFacility:null, hajjTab:'list', hajjSelected:null, feedbackVal:null };
+
+function facility(id){ return S.facilities.find(f=>f.id===id); }
+function openTasksFor(id){ return S.tasks.filter(t=>t.facilityId===id && t.status!=='completed'); }
+function fmtMins(d){ const m=Math.round((Date.now()-d)/60000); return m<1?'أقل من دقيقة':(m+' دقيقة'); }
+
+/* ---------- derived alerts ---------- */
+function computeAlerts(){
+  const items = [];
+  S.facilities.forEach(f=>{
+    if(f.status==='congested' || f.status==='outofservice'){
+      const tasks = openTasksFor(f.id);
+      items.push({
+        id:'AL-'+f.id, facilityId:f.id, sev:'high',
+        title:(f.status==='congested' ? 'ازدحام مرتفع — ':'عطل تشغيلي — ')+f.name,
+        reason: f.status==='congested' ? 'الإشغال تجاوز الحد التشغيلي الآمن للمرفق.' : 'المرفق متوقف عن العمل ويحتاج تدخلًا فوريًا.',
+        time: f.events[f.events.length-1]?.t || '',
+        hasTask: tasks.length>0,
+      });
+    } else if(f.status==='moderate' || f.status==='maintenance'){
+      const tasks = openTasksFor(f.id);
+      if(f.status==='maintenance' || f.occ/f.cap>0.65){
+        items.push({
+          id:'AL-'+f.id, facilityId:f.id, sev:'med',
+          title:(f.status==='maintenance'?'يحتاج صيانة — ':'ازدحام متوسط — ')+f.name,
+          reason: f.status==='maintenance' ? 'حالة المياه أو مواد النظافة تحتاج متابعة.' : 'معدل الإشغال يقترب من الحد التشغيلي.',
+          time: f.events[f.events.length-1]?.t || '',
+          hasTask: tasks.length>0,
+        });
+      }
+    }
+  });
+  return items.sort((a,b)=> (a.sev==='high'?0:1) - (b.sev==='high'?0:1));
+}
+
+/* ============================================================
+   OPERATOR RENDER
+   ============================================================ */
+function renderOperator(){
+  document.getElementById('opUpdated').textContent = 'تحديث قبل '+fmtMins(S.lastUpdate);
+
+  const avail = S.facilities.filter(f=>f.status==='available').length;
+  const cong = S.facilities.filter(f=>f.status==='congested'||f.status==='moderate').length;
+  const interv = S.facilities.filter(f=>f.status==='maintenance'||f.status==='outofservice').length;
+  const openTasks = S.tasks.filter(t=>t.status!=='completed').length;
+  document.getElementById('kpiAvailable').textContent = avail;
+  document.getElementById('kpiCongested').textContent = cong;
+  document.getElementById('kpiIntervene').textContent = interv;
+  document.getElementById('kpiOpenTasks').textContent = openTasks;
+  document.getElementById('kpiResponse').textContent = '6 د';
+  document.getElementById('mapCount').textContent = S.facilities.length+' مرفق';
+
+  // map
+  document.getElementById('opMap').innerHTML = S.facilities.map(f=>`
+    <button class="map-pin st-${f.status} ${ui.selectedFacility===f.id?'selected':''} ${(f.status==='congested'||f.status==='outofservice')?'pulse':''}"
+      style="left:${f.x}%; top:${f.y}%;" onclick="openDrawer('${f.id}')" aria-label="${f.id} — ${STATUS_LABEL[f.status]}">
+      <span class="badge"><svg class="icon"><use href="#${STATUS_ICON[f.status]}"/></svg></span>
+      <span class="cap">${f.id}</span>
+    </button>`).join('');
+
+  // alerts
+  const alerts = computeAlerts();
+  document.getElementById('alertCount').textContent = alerts.length;
+  document.getElementById('alertsList').innerHTML = alerts.length ? alerts.map(a=>`
+    <div class="alert-item" onclick="openDrawer('${a.facilityId}')">
+      <div class="alert-top"><span class="alert-sev ${a.sev}"></span><span class="alert-title">${a.title}</span><span class="alert-time mono">${a.time}</span></div>
+      <div class="alert-reason">${a.reason}</div>
+      <div class="alert-meta">${a.hasTask ? '<span style="color:var(--good); font-weight:700;">✓ تم إرسال فريق</span>' : '<span style="color:var(--red); font-weight:700;">بحاجة إلى إجراء</span>'}</div>
+    </div>`).join('') : '<div class="alert-empty">لا توجد تنبيهات نشطة — جميع المرافق ضمن النطاق الطبيعي.</div>';
+
+  // tasks board
+  const cols = [ ['new','جديدة'], ['assigned','مسندة'], ['in_progress','قيد التنفيذ'], ['completed','مكتملة'] ];
+  document.getElementById('taskCount').textContent = S.tasks.length+' مهمة';
+  document.getElementById('tasksBoard').innerHTML = cols.map(([key,label])=>{
+    const items = S.tasks.filter(t=>t.status===key);
+    const body = items.length ? items.map(t=>{
+      const f = facility(t.facilityId);
+      const ageMin = Math.round((Date.now()-t.created)/60000);
+      const overdue = key!=='completed' && ageMin>30;
+      return `<button class="task-card ${overdue?'overdue':''}" onclick="openDrawer('${f.id}')">
+        <div class="fac">${f.id} · ${f.sector}</div>
+        <div class="type">${t.type}</div>
+        <div class="meta"><span>${t.team}</span><span>${overdue?'متأخرة · ':''}${ageMin} د</span></div>
+      </button>`;
+    }).join('') : '<div class="task-empty">لا توجد مهام</div>';
+    return `<div><div class="task-col-head">${label}<span class="mono">${items.length}</span></div><div class="task-col">${body}</div></div>`;
+  }).join('');
+
+  if(ui.selectedFacility) renderDrawer();
+}
+
+function focusByStatus(kind){
+  let match;
+  if(kind==='available') match = S.facilities.find(f=>f.status==='available');
+  else if(kind==='congested') match = S.facilities.find(f=>f.status==='congested'||f.status==='moderate');
+  else if(kind==='intervene') match = S.facilities.find(f=>f.status==='maintenance'||f.status==='outofservice');
+  if(match) openDrawer(match.id);
+}
+function focusTasks(){
+  document.getElementById('tasksBoard').closest('.panel').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function openDrawer(id){
+  ui.selectedFacility = id;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('open');
+  renderDrawer();
+  renderOperator();
+}
+function closeDrawer(){
+  ui.selectedFacility = null;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
+  renderOperator();
+}
+function renderDrawer(){
+  const f = facility(ui.selectedFacility); if(!f) return;
+  document.getElementById('drwName').textContent = f.name;
+  document.getElementById('drwSector').textContent = f.sector+' · '+f.id;
+  document.getElementById('drwChip').innerHTML = `<span class="chip st-${f.status}"><svg class="icon"><use href="#${STATUS_ICON[f.status]}"/></svg>${STATUS_LABEL[f.status]}</span>`;
+  document.getElementById('drwOcc').textContent = f.occ+' / '+f.cap;
+  document.getElementById('drwWater').textContent = f.water;
+  document.getElementById('drwSupplies').textContent = f.supplies;
+  document.getElementById('drwClean').textContent = f.lastClean;
+  document.getElementById('drwTeam').textContent = f.team;
+  document.getElementById('drwEvents').innerHTML = f.events.slice().reverse().map(e=>`<div class="event-item"><span class="t mono">${e.t}</span><span class="x">${e.x}</span></div>`).join('');
+
+  const tasks = openTasksFor(f.id);
+  document.getElementById('drwTasks').innerHTML = tasks.length ? tasks.map(t=>`
+    <div class="task-mini">
+      <span>${t.type} · ${t.team}<br><span class="mono" style="color:var(--ink-faint)">${({new:'جديدة',assigned:'مسندة',in_progress:'قيد التنفيذ'})[t.status]}</span></span>
+      <button class="btn btn-outline btn-sm" onclick="advanceTask('${t.id}')">${t.status==='in_progress' ? 'إتمام المهمة' : 'بدء التنفيذ'}</button>
+    </div>`).join('')
+    : '<div class="task-mini" style="color:var(--ink-faint)">لا توجد مهام مفتوحة حاليًا</div>';
+
+  const sendBtn = document.getElementById('drwSend');
+  sendBtn.disabled = tasks.length>0;
+  sendBtn.style.opacity = tasks.length>0 ? .5 : 1;
+  sendBtn.onclick = ()=>sendTeam(f.id);
+  document.getElementById('drwRedirect').onclick = ()=>redirectFacility(f.id);
+}
+
+function sendTeam(facilityId){
+  const f = facility(facilityId);
+  const task = { id:'T-'+(S.taskSeq++), facilityId, type: f.status==='outofservice' ? 'إصلاح عطل' : f.status==='maintenance' ? 'صيانة دورية' : 'تخفيف ازدحام', priority: (f.status==='congested'||f.status==='outofservice')?'high':'med', team:f.team, status:'assigned', created:new Date() };
+  S.tasks.push(task);
+  f.events.push({ t:nowLabel(), x:'تم إرسال '+f.team+' — المهمة '+task.id });
+  S.lastUpdate = new Date();
+  renderAll();
+}
+function redirectFacility(facilityId){
+  const f = facility(facilityId);
+  f.redirect = true;
+  f.events.push({ t:nowLabel(), x:'تم تفعيل تحويل الحجاج إلى مرفق بديل' });
+  S.lastUpdate = new Date();
+  renderAll();
+}
+function nowLabel(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+/* ============================================================
+   FIELD APP RENDER
+   ============================================================ */
+const FIELD_TEAM = 'فريق جاما'; // this device represents the team holding WC-C2's task in the seed data
+function fieldTasks(){ return S.tasks.filter(t=>t.team===FIELD_TEAM && t.status!=='completed'); }
+
+function advanceTask(taskId){
+  const t = S.tasks.find(x=>x.id===taskId);
+  const f = facility(t.facilityId);
+  if(t.status==='assigned'){
+    t.status = 'in_progress'; t.startedAt = new Date();
+    f.events.push({ t:nowLabel(), x:t.team+' بدأ العمل في الموقع' });
+  } else if(t.status==='in_progress'){
+    t.status = 'completed'; t.completedAt = new Date();
+    f.status = 'available';
+    f.occ = Math.round(f.cap*0.15);
+    f.water = 'طبيعي'; f.supplies = 'جيدة'; f.redirect = false;
+    f.lastClean = 'الآن';
+    f.events.push({ t:nowLabel(), x:'تم إغلاق المهمة وتحديث حالة المرفق إلى متاحة' });
+  }
+  S.lastUpdate = new Date();
+  renderAll();
+}
+
+/* ============================================================
+   HAJJ EXPERIENCE RENDER
+   ============================================================ */
+function dist(f){ return Math.hypot(f.x-S.pilgrim.x, f.y-S.pilgrim.y); }
+function rankedFacilities(){
+  return S.facilities.map(f=>({ f, d:dist(f), score: STATUS_TIER[f.status]*100 + dist(f) }))
+    .sort((a,b)=>a.score-b.score);
+}
+let hajjLoaded = false;
+function renderHajj(){
+  const body = document.getElementById('hajjBody');
+  document.querySelectorAll('.htab').forEach(b=>b.classList.toggle('active', b.dataset.h===ui.hajjTab));
+
+  if(!hajjLoaded){
+    body.innerHTML = `<div class="hajj-loading"><div class="spinner"></div>جارٍ تحديد أقرب المرافق إليك…</div>`;
+    setTimeout(()=>{ hajjLoaded=true; renderHajj(); }, 700);
+    return;
+  }
+
+  if(ui.hajjTab==='map'){
+    const ranked = rankedFacilities();
+    body.innerHTML = `
+      <div class="hajj-map-wrap" id="hajjMap">
+        <div class="you" style="left:${S.pilgrim.x}%; top:${S.pilgrim.y}%;"></div>
+        ${ranked.map(({f})=>`<button class="fpin st-${f.status} ${ui.hajjSelected===f.id?'active':''}" style="left:${f.x}%; top:${f.y}%;" onclick="selectHajjFacility('${f.id}')">${f.id.slice(-2)}</button>`).join('')}
+      </div>
+      <div class="map-legend" style="padding:0 0 10px;">
+        <span><i style="background:var(--good)"></i>يُنصح به</span>
+        <span><i style="background:var(--amber)"></i>ازدحام متوسط</span>
+        <span><i style="background:var(--red)"></i>غير مُنصح به حاليًا</span>
+      </div>
+      ${renderHajjSelectedBlock()}
+    `;
+    return;
+  }
+
+  // list tab
+  const ranked = rankedFacilities().slice(0,3);
+  const cards = ranked.map(({f,d},i)=>{
+    const recommended = STATUS_TIER[f.status]<=0 || (STATUS_TIER[f.status]===1 && f.status==='moderate');
+    const walkMin = Math.max(1, Math.round(d/9));
+    return `<div class="rank-card ${i===0?'best':''}" onclick="selectHajjFacility('${f.id}')">
+      <div class="rank-top">
+        <div style="display:flex; gap:10px;">
+          <div class="rank-num mono">${i+1}</div>
+          <div>
+            <div class="rank-name">${f.name}</div>
+            <div class="rank-dist"><svg class="icon icon-sm"><use href="#i-pin"/></svg>${Math.round(d*9)} مترًا تقريبًا · ${walkMin} د سيرًا</div>
+          </div>
+        </div>
+        <div class="gauge lvl-${STATUS_TIER[f.status]+1}"><i></i><i></i><i></i></div>
+      </div>
+      <div class="rank-bottom">
+        <span class="chip st-${f.status}"><svg class="icon"><use href="#${STATUS_ICON[f.status]}"/></svg>${STATUS_LABEL[f.status]}</span>
+        <span class="reco-tag ${recommended?'yes':'no'}">${recommended?'✓ يُنصح بالتوجه':'✕ غير مُنصح به الآن'}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div style="padding-top:8px;">${cards}</div>
+    ${renderHajjSelectedBlock()}
+    <div class="feedback-trigger">
+      <span><svg class="icon icon-sm" style="display:inline;vertical-align:-2px;margin-left:5px"><use href="#i-info"/></svg>انتهيت من زيارتك؟</span>
+      <button class="btn btn-outline btn-sm" onclick="openFeedback()">شاركنا رأيك</button>
+    </div>
+  `;
+}
+function renderHajjSelectedBlock(){
+  if(!ui.hajjSelected) return '';
+  const f = facility(ui.hajjSelected); if(!f) return '';
+  const notRecommended = STATUS_TIER[f.status]>=2 || f.status==='maintenance';
+  const alt = rankedFacilities().find(r=>r.f.id!==f.id && STATUS_TIER[r.f.status]<=1);
+  let warn = '';
+  if(notRecommended && alt){
+    const altWalk = Math.max(1, Math.round(alt.d/9));
+    warn = `<div class="warn-card">
+      <div class="msg"><b>هذا المرفق ${f.status==='outofservice'?'خارج الخدمة':'مزدحم'} حاليًا.</b> يوجد مرفق بديل (${alt.f.name}) على بعد ${altWalk} دقائق سيرًا تقريبًا.</div>
+      <div class="warn-actions">
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); continueAnyway()">متابعة إلى هذا المرفق</button>
+        <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); selectHajjFacility('${alt.f.id}')">توجيهي للبديل</button>
+      </div>
+    </div>`;
+  }
+  return `
+    ${warn}
+    <div class="selected-detail">
+      <h3>${f.name}</h3>
+      <div class="row"><span class="l">الحالة</span><span class="v"><span class="chip st-${f.status}"><svg class="icon"><use href="#${STATUS_ICON[f.status]}"/></svg>${STATUS_LABEL[f.status]}</span></span></div>
+      <div class="row"><span class="l">مستوى الازدحام</span><span class="v"><div class="gauge lvl-${STATUS_TIER[f.status]+1}"><i></i><i></i><i></i></div></span></div>
+      <div class="row"><span class="l">القطاع</span><span class="v">${f.sector}</span></div>
+      <button class="btn btn-primary btn-block" style="margin-top:14px;" onclick="ui.hajjTab='map'; renderAll();"><svg class="icon"><use href="#i-route"/></svg>عرض المسار على الخريطة</button>
+    </div>`;
+}
+function selectHajjFacility(id){ ui.hajjSelected = id; renderAll(); }
+function continueAnyway(){
+  const f = facility(ui.hajjSelected);
+  f._forced = true;
+  renderAll();
+}
+
+/* feedback modal */
+function openFeedback(){
+  ui.feedbackVal = null;
+  document.getElementById('feedbackContent').innerHTML = `
+    <h3>كيف كانت تجربتك؟</h3>
+    <div class="faces" id="faces">
+      <button class="face-btn" data-v="sad"><svg class="icon icon-lg"><use href="#i-face-sad"/></svg></button>
+      <button class="face-btn" data-v="mid"><svg class="icon icon-lg"><use href="#i-face-mid"/></svg></button>
+      <button class="face-btn" data-v="happy"><svg class="icon icon-lg"><use href="#i-face-happy"/></svg></button>
+    </div>
+    <textarea class="field-note-area" id="feedbackNote" placeholder="ملاحظة اختيارية…"></textarea>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
+      <button class="btn btn-outline" onclick="closeFeedback()">تخطي</button>
+      <button class="btn btn-primary" id="submitFeedback" onclick="submitFeedback()">إرسال</button>
+    </div>`;
+  document.getElementById('faces').addEventListener('click', e=>{
+    const b = e.target.closest('.face-btn'); if(!b) return;
+    ui.feedbackVal = b.dataset.v;
+    document.querySelectorAll('.face-btn').forEach(x=>x.classList.toggle('selected', x===b));
+  });
+  document.getElementById('feedbackOverlay').classList.add('open');
+}
+function closeFeedback(){ document.getElementById('feedbackOverlay').classList.remove('open'); }
+function submitFeedback(){
+  document.getElementById('feedbackContent').innerHTML = `
+    <div class="feedback-thanks">
+      <div class="ring"><svg class="icon-lg"><use href="#i-check-circle"/></svg></div>
+      <h3>شكرًا لك</h3>
+      <p style="color:var(--ink-faint); font-size:.85rem; margin-top:6px;">ملاحظتك تساعدنا على تحسين الخدمة.</p>
+    </div>`;
+  setTimeout(closeFeedback, 1100);
+}
+
+/* ============================================================
+   NAV / GLOBAL WIRING
+   ============================================================ */
+function renderAll(){
+  renderOperator();
+  renderHajj();
+}
+document.getElementById('roleTabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  ui.activeRole = btn.dataset.role;
+  document.querySelectorAll('.role-tabs button').forEach(b=>b.classList.toggle('active', b===btn));
+  document.querySelectorAll('.app-view').forEach(v=>v.classList.toggle('active', v.id==='app-'+ui.activeRole));
+});
+document.getElementById('hajjTabbar').addEventListener('click', e=>{
+  const btn = e.target.closest('.htab'); if(!btn) return;
+  ui.hajjTab = btn.dataset.h;
+  renderHajj();
+});
+document.getElementById('demoReset').addEventListener('click', ()=>{
+  S = seedState();
+  ui = { activeRole:ui.activeRole, selectedFacility:null, hajjTab:'list', hajjSelected:null, feedbackVal:null };
+  hajjLoaded = false;
+  closeDrawer();
+  renderAll();
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDrawer(); closeFeedback(); } });
+
+renderAll();
+</script>
+</body>
+</html>
